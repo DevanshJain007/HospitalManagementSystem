@@ -5,11 +5,11 @@ namespace Backend.DTOs
     public class DoctorProfileDto
     {
         public int Id { get; set; }
-        public string FullName { get; set; }
-        public string Email { get; set; }
-        public string Specialization { get; set; }
-        public string Qualification { get; set; }
-        public string ClinicAddress { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Specialization { get; set; } = string.Empty;
+        public string Qualification { get; set; } = string.Empty;
+        public string ClinicAddress { get; set; } = string.Empty;
         public TimeSpan ClinicStartTime { get; set; }
         public TimeSpan ClinicEndTime { get; set; }
         public int SlotDurationMinutes { get; set; }
@@ -45,7 +45,7 @@ namespace Backend.DTOs
         public TimeSpan StartTime { get; set; }
         public TimeSpan EndTime { get; set; }
         public bool IsHoliday { get; set; }
-        public string Notes { get; set; }
+        public string? Notes { get; set; }
     }
 
     public class CreateClinicHourDto
@@ -69,7 +69,7 @@ namespace Backend.DTOs
         public int Id { get; set; }
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
-        public string Reason { get; set; }
+        public string? Reason { get; set; }
         public bool IsActive { get; set; }
     }
 
@@ -99,6 +99,13 @@ namespace Backend.DTOs
         
         [Required]
         public bool IsActive { get; set; }
+    }
+
+    public class ClinicHoursUpdateResultDto
+    {
+        public bool HasConflicts { get; set; }
+        public List<BookingDto> ConflictingBookings { get; set; } = new List<BookingDto>();
+        public string Message { get; set; } = string.Empty;
     }
 }
 

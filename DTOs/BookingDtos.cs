@@ -63,6 +63,7 @@ namespace Backend.DTOs
         public string Color { get; set; }
         public string Status { get; set; }
         public string PatientName { get; set; }
+        public string PatientPhotoUrl { get; set; }
         public string Reason { get; set; }
     }
 

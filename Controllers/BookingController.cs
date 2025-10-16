@@ -253,26 +253,36 @@ namespace Backend.Controllers
 
         [HttpPut("{id}/status")]
         [Authorize(Roles = "Doctor")]
-        public async Task<ActionResult<BookingDto>> ChangeBookingStatus(int id, BookingStatusDto dto)
+        public async Task<ActionResult<BookingDto>> ChangeBookingStatus(int id, [FromBody] BookingStatusDto dto)
         {
             try
             {
+                _logger.LogInformation("ChangeBookingStatus called - ID: {Id}, DTO: {@Dto}", id, dto);
+                
+                if (dto == null)
+                {
+                    _logger.LogWarning("DTO is null");
+                    return BadRequest(new { message = "Request body is required" });
+                }
+
                 if (id != dto.BookingId)
                 {
-                    return BadRequest(new { message = "Booking ID mismatch" });
+                    _logger.LogWarning("ID mismatch - URL ID: {UrlId}, DTO ID: {DtoId}", id, dto.BookingId);
+                    return BadRequest(new { message = "Booking ID mismatch", urlId = id, dtoId = dto.BookingId });
                 }
 
                 var booking = await _bookingService.ChangeBookingStatusAsync(id, dto.Status);
                 return Ok(booking);
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
+                _logger.LogWarning(ex, "Booking not found: {BookingId}", id);
                 return NotFound(new { message = "Booking not found" });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error changing booking status {BookingId}", id);
-                return StatusCode(500, new { message = "Internal server error" });
+                return StatusCode(500, new { message = "Internal server error", error = ex.Message });
             }
         }
 

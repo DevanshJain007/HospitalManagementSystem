@@ -43,6 +43,11 @@ namespace Backend.Services
             if (doctor == null)
                 throw new InvalidOperationException("No doctor found");
 
+            // Check if doctor is on vacation during the requested date
+            var isOnVacation = await IsDoctorOnVacationAsync(doctor.Id, dto.StartDateTime.Date);
+            if (isOnVacation)
+                throw new InvalidOperationException("Doctor is on vacation during this period. Please select another date.");
+
             // Validate slot availability
             if (!await IsSlotAvailableAsync(doctor.Id, dto.StartDateTime, dto.EndDateTime))
                 throw new InvalidOperationException("Slot is not available");
@@ -85,6 +90,11 @@ namespace Backend.Services
 
             if (!await IsBookingEditableAsync(bookingId, patientId))
                 throw new InvalidOperationException("Booking cannot be edited");
+
+            // Check if doctor is on vacation during the new requested date
+            var isOnVacation = await IsDoctorOnVacationAsync(booking.DoctorId, dto.StartDateTime.Date);
+            if (isOnVacation)
+                throw new InvalidOperationException("Doctor is on vacation during this period. Please select another date.");
 
             // Check slot availability (excluding current booking)
             if (!await IsSlotAvailableAsync(booking.DoctorId, dto.StartDateTime, dto.EndDateTime, bookingId))
@@ -226,6 +236,7 @@ namespace Backend.Services
                 Color = GetBookingColor(b.Status),
                 Status = b.Status.ToString(),
                 PatientName = b.Patient.User.FullName,
+                PatientPhotoUrl = b.Patient.PhotoUrl,
                 Reason = b.Reason
             }).ToList();
         }
@@ -271,12 +282,47 @@ namespace Backend.Services
                 return new List<DateTime>();
             }
 
-            _logger.LogInformation("Doctor found - StartTime: {StartTime}, EndTime: {EndTime}, SlotDuration: {SlotDuration}", 
-                doctor.ClinicStartTime, doctor.ClinicEndTime, doctor.SlotDurationMinutes);
+            // Check if doctor is on vacation on this date
+            var isOnVacation = await IsDoctorOnVacationAsync(doctorId, date.Date);
+            if (isOnVacation)
+            {
+                _logger.LogInformation("Doctor is on vacation on {Date}", date.Date);
+                return new List<DateTime>();
+            }
+
+            // Check for date-specific clinic hours first
+            var dateSpecificHours = await _context.ClinicHours
+                .FirstOrDefaultAsync(ch => ch.DoctorId == doctorId && ch.Date.Date == date.Date);
+
+            TimeSpan clinicStartTime;
+            TimeSpan clinicEndTime;
+
+            if (dateSpecificHours != null)
+            {
+                // Use date-specific hours if available
+                if (dateSpecificHours.IsHoliday)
+                {
+                    _logger.LogInformation("Clinic is marked as holiday on {Date}", date.Date);
+                    return new List<DateTime>();
+                }
+
+                clinicStartTime = dateSpecificHours.StartTime;
+                clinicEndTime = dateSpecificHours.EndTime;
+                _logger.LogInformation("Using date-specific hours - StartTime: {StartTime}, EndTime: {EndTime}", 
+                    clinicStartTime, clinicEndTime);
+            }
+            else
+            {
+                // Use default doctor hours
+                clinicStartTime = doctor.ClinicStartTime;
+                clinicEndTime = doctor.ClinicEndTime;
+                _logger.LogInformation("Using default hours - StartTime: {StartTime}, EndTime: {EndTime}", 
+                    clinicStartTime, clinicEndTime);
+            }
 
             var slots = new List<DateTime>();
-            var startTime = date.Date.Add(doctor.ClinicStartTime);
-            var endTime = date.Date.Add(doctor.ClinicEndTime);
+            var startTime = date.Date.Add(clinicStartTime);
+            var endTime = date.Date.Add(clinicEndTime);
             var slotDuration = TimeSpan.FromMinutes(doctor.SlotDurationMinutes);
 
             _logger.LogInformation("Calculated times - StartTime: {StartTime}, EndTime: {EndTime}, SlotDuration: {SlotDuration}", 
@@ -372,6 +418,16 @@ namespace Backend.Services
                 PaymentAmount = booking.Payment?.AmountInINR,
                 PaymentStatus = booking.Payment?.Status.ToString()
             };
+        }
+
+        // Helper method to check if doctor is on vacation on a specific date
+        private async Task<bool> IsDoctorOnVacationAsync(int doctorId, DateTime date)
+        {
+            return await _context.DoctorVacations
+                .AnyAsync(v => v.DoctorId == doctorId &&
+                    v.IsActive &&
+                    date.Date >= v.StartDate.Date &&
+                    date.Date <= v.EndDate.Date);
         }
 
         private string GetBookingColor(BookingStatus status)

@@ -55,16 +55,17 @@ namespace Backend.Services
             if (patient == null)
                 throw new ArgumentException("Patient not found");
 
-            // Update user information
-            patient.User.FullName = $"{dto.FirstName} {dto.LastName}";
-            patient.User.Email = patient.User.Email; // Email should not be changed
+            // Update user information if provided
+            if (!string.IsNullOrEmpty(dto.FirstName) && !string.IsNullOrEmpty(dto.LastName))
+            {
+                patient.User.FullName = $"{dto.FirstName} {dto.LastName}";
+            }
 
-            // Update patient information
-            patient.DateOfBirth = dto.DateOfBirth;
-            patient.Gender = dto.Gender;
-            patient.CountryCode = dto.CountryCode;
-            patient.PhoneNumber = dto.PhoneNumber;
-            patient.IllnessHistory = dto.IllnessHistory;
+            // Update illness history if provided
+            if (dto.IllnessHistory != null)
+            {
+                patient.IllnessHistory = dto.IllnessHistory;
+            }
 
             // Handle photo upload if provided
             if (dto.Picture != null)
@@ -152,10 +153,22 @@ namespace Backend.Services
 
         private PatientDetailDto MapToDetailDto(Patient patient)
         {
+            var fullName = patient.User.FullName ?? string.Empty;
+            var nameParts = string.IsNullOrWhiteSpace(fullName) 
+                ? new[] { string.Empty, string.Empty } 
+                : fullName.Split(' ', 2);
+            
+            var firstName = nameParts.Length > 0 && !string.IsNullOrWhiteSpace(nameParts[0]) 
+                ? nameParts[0] 
+                : patient.User.Email?.Split('@')[0] ?? string.Empty;
+            var lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
+
             return new PatientDetailDto
             {
                 Id = patient.Id,
                 FullName = patient.User.FullName,
+                FirstName = firstName,
+                LastName = lastName,
                 Email = patient.User.Email,
                 PhoneNumber = patient.PhoneNumber,
                 CountryCode = patient.CountryCode,

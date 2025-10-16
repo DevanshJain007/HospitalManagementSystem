@@ -10,6 +10,9 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Configure Kestrel to listen on port 7207
+builder.WebHost.UseUrls("http://localhost:7207", "https://localhost:7208");
+
 // ===========================================
 // 1. DATABASE CONFIGURATION
 // ===========================================
@@ -90,7 +93,7 @@ builder.Services.AddAuthentication(options =>
 });
 
 // ===========================================
-// 4. AUTHORIZATION POLICIES (Doctor & Patient Only)
+// 4. AUTHORIZATION POLICIES (Doctor & Patient Only)[Authorize roles="Doctor"]
 // ===========================================
 builder.Services.AddAuthorization(options =>
 {
@@ -132,6 +135,7 @@ builder.Services.AddScoped<Backend.Services.IBookingService, Backend.Services.Bo
 builder.Services.AddScoped<Backend.Services.IPatientService, Backend.Services.PatientService>();
 builder.Services.AddScoped<Backend.Services.IPaymentService, Backend.Services.PaymentService>();
 builder.Services.AddScoped<Backend.Services.IEmailService, Backend.Services.EmailService>();
+builder.Services.AddScoped<Backend.Services.IDoctorService, Backend.Services.DoctorService>();
 
 // ===========================================
 // 7. CONTROLLERS
@@ -141,6 +145,7 @@ builder.Services.AddControllers()
     {
         options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
 
 // ===========================================
@@ -211,19 +216,24 @@ using (var scope = app.Services.CreateScope())
 // ===========================================
 // 9. CONFIGURE PIPELINE
 // ===========================================
-if (app.Environment.IsDevelopment())
+// Enable Swagger in all environments
+app.UseSwagger();
+app.UseSwaggerUI(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Doctor Patient System API V1");
-        c.RoutePrefix = string.Empty;
-        c.DocumentTitle = "Doctor Patient System API";
-    });
-}
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Doctor Patient System API V1");
+    c.RoutePrefix = string.Empty;
+    c.DocumentTitle = "Doctor Patient System API";
+});
 
-app.UseHttpsRedirection();
+// CORS must come before HTTPS redirection to avoid preflight issues
 app.UseCors("AllowFrontend");
+
+// HTTPS redirection disabled to avoid CORS preflight issues with redirect
+// app.UseHttpsRedirection();
+
+// Serve static files from wwwroot (for uploaded images)
+app.UseStaticFiles();
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

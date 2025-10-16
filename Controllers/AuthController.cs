@@ -38,7 +38,7 @@ namespace Backend.Controllers
         }
 
         [HttpPost("register")]
-        public async Task<ActionResult<AuthResponseDto>> Register(RegisterPatientDto dto)
+        public async Task<ActionResult<AuthResponseDto>> Register([FromForm] RegisterPatientDto dto)
         {
             try
             {
@@ -223,7 +223,7 @@ namespace Backend.Controllers
 
         [HttpPut("profile")]
         [Authorize]
-        public async Task<ActionResult<PatientDetailDto>> UpdateProfile(UpdatePatientDto dto)
+        public async Task<ActionResult<PatientDetailDto>> UpdateProfile([FromForm] UpdatePatientDto dto)
         {
             try
             {
